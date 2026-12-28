@@ -202,7 +202,7 @@ Metadata 檔案至少包含：
 建議目錄：
 
 ```text
-discord_thread_export/
+discord-thread-export-mcp/
 ├── src/
 │   ├── index.ts
 │   ├── discord-api.ts
