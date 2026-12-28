@@ -12,6 +12,7 @@ It exposes a single tool, `discord_export_thread`. It cannot send, edit, or dele
 - Turn technical discussions into structured documentation.
 - Extract decisions and action items from Discord threads.
 - Archive conversations locally for future reference.
+- Focus the analysis on a specific range of messages instead of the whole thread.
 
 Once it is set up, you can ask your assistant something like:
 
@@ -95,6 +96,9 @@ To check that the server starts, run `node --env-file=.env dist/src/index.js` in
 | `thread_url` | string | Full thread URL: `https://discord.com/channels/<guild_id>/<thread_id>` |
 | `thread_id` | string | Thread ID only. Accepted only when the allowlist contains exactly one guild. |
 | `include_markdown` | boolean | Whether to create `thread.md`. Defaults to `true`. |
+| `after_message_id` | string | Optional. Select messages after this message ID. |
+| `before_message_id` | string | Optional. Select messages before this message ID. |
+| `include_boundary_messages` | boolean | Whether to include the boundary messages themselves. Defaults to `false`; requires at least one boundary. |
 
 Provide exactly one of `thread_url` or `thread_id`:
 
@@ -111,6 +115,24 @@ Provide exactly one of `thread_url` or `thread_id`:
 
 On success, the tool returns a summary with the thread name, message count, time range, warnings, and local file paths. The messages themselves are not included in the response.
 
+### Selecting a message range
+
+To analyze only part of a thread, provide one or both message boundaries. This example selects everything between two messages, including both of them:
+
+```json
+{
+  "thread_url": "https://discord.com/channels/<guild_id>/<thread_id>",
+  "after_message_id": "323456789012345678",
+  "before_message_id": "423456789012345678",
+  "include_boundary_messages": true
+}
+```
+
+- In Discord, use **Copy Message Link**; the last number in the link is the message ID.
+- When both boundaries are provided, `after_message_id` must be older than `before_message_id`.
+- The complete thread is still fetched and exported. The selected range is saved locally as additional files.
+- `analysis_jsonl_path` and `analysis_markdown_path` in the response point to the selected files when a range is requested, and to the complete files otherwise.
+
 ## Output
 
 Files are written under the **working directory of the server process**, which is determined by your MCP client:
@@ -120,7 +142,10 @@ data/exports/<thread_id>/<UTC timestamp>/
 ├── messages.jsonl
 ├── raw-messages.jsonl
 ├── thread.md
-└── metadata.json
+├── metadata.json
+├── selected-messages.jsonl
+├── selected-thread.md
+└── selection-metadata.json
 ```
 
 | File | Purpose |
@@ -129,6 +154,11 @@ data/exports/<thread_id>/<UTC timestamp>/
 | `raw-messages.jsonl` | Complete message objects from Discord, for debugging or auditing. |
 | `thread.md` | Human-readable copy. Omitted when `include_markdown` is `false`. |
 | `metadata.json` | Thread details, message count, time range, warnings, and completion status. |
+| `selected-messages.jsonl` | Messages in the selected range, in the same format as `messages.jsonl`. |
+| `selected-thread.md` | Human-readable copy of the selected range. Omitted when `include_markdown` is `false`. |
+| `selection-metadata.json` | Range boundaries, message counts, and time range. |
+
+The three selection files are created only when a message range is requested.
 
 If an export fails, `metadata.json` is marked `incomplete`. Previous exports are never deleted automatically.
 
@@ -146,6 +176,7 @@ If your token may have leaked, reset it immediately in the Discord Developer Por
 |---|---|
 | `CONFIGURATION_ERROR` | Confirm that `.env` exists, both variables are set, and the allowlist contains only numeric IDs. If you passed only `thread_id`, the allowlist must contain exactly one guild. |
 | `INVALID_URL` | Use a full thread URL without extra parameters, and provide only one of `thread_url` or `thread_id`. |
+| `INVALID_SELECTION` | Check the message IDs and their order. `include_boundary_messages` requires at least one boundary. |
 | `AUTHENTICATION_FAILED` | Confirm that the bot token is valid. |
 | `GUILD_NOT_ALLOWED` | Add the guild ID to `DISCORD_ALLOWED_GUILD_IDS`, then restart the server. |
 | `PERMISSION_DENIED` | Check `View Channel`, `Read Message History`, and private-thread membership. |

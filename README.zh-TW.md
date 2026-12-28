@@ -12,6 +12,7 @@
 - 將技術討論整理成有結構的文件。
 - 從討論串中找出決議與待辦事項。
 - 將對話封存在本機，方便日後查閱。
+- 只分析特定範圍的訊息，不必處理整個討論串。
 
 設定完成後，可以這樣告訴 AI 助理：
 
@@ -95,6 +96,9 @@ codex mcp add discord-thread-export -- node --env-file=/absolute/path/to/discord
 | `thread_url` | string | 完整討論串網址：`https://discord.com/channels/<guild_id>/<thread_id>` |
 | `thread_id` | string | 只提供討論串 ID。僅在 allowlist 恰好只有一個 Guild 時可用。 |
 | `include_markdown` | boolean | 是否建立 `thread.md`，預設為 `true`。 |
+| `after_message_id` | string | 選填。選取此訊息 ID 之後的訊息。 |
+| `before_message_id` | string | 選填。選取此訊息 ID 之前的訊息。 |
+| `include_boundary_messages` | boolean | 是否包含邊界訊息本身，預設為 `false`；至少須提供一個邊界。 |
 
 `thread_url` 與 `thread_id` 必須擇一提供：
 
@@ -111,6 +115,24 @@ codex mcp add discord-thread-export -- node --env-file=/absolute/path/to/discord
 
 成功時會回傳摘要，包含討論串名稱、訊息數、時間範圍、警告與本機檔案路徑，不會包含訊息內容。
 
+### 選取訊息範圍
+
+若只要分析討論串的一部分，可提供一個或兩個訊息邊界。以下範例會選取兩則訊息之間的所有內容，並包含這兩則訊息：
+
+```json
+{
+  "thread_url": "https://discord.com/channels/<guild_id>/<thread_id>",
+  "after_message_id": "323456789012345678",
+  "before_message_id": "423456789012345678",
+  "include_boundary_messages": true
+}
+```
+
+- 在 Discord 中使用**複製訊息連結**，連結的最後一段數字就是訊息 ID。
+- 同時提供兩個邊界時，`after_message_id` 必須早於 `before_message_id`。
+- 工具仍會讀取並匯出完整討論串，選取的範圍則在本機另存成額外的檔案。
+- 指定範圍時，回應中的 `analysis_jsonl_path` 與 `analysis_markdown_path` 會指向選取的檔案；未指定時則指向完整檔案。
+
 ## 輸出
 
 檔案會寫入 **Server process 的工作目錄**之下，實際位置取決於你的 MCP client：
@@ -120,7 +142,10 @@ data/exports/<thread_id>/<UTC timestamp>/
 ├── messages.jsonl
 ├── raw-messages.jsonl
 ├── thread.md
-└── metadata.json
+├── metadata.json
+├── selected-messages.jsonl
+├── selected-thread.md
+└── selection-metadata.json
 ```
 
 | 檔案 | 用途 |
@@ -129,6 +154,11 @@ data/exports/<thread_id>/<UTC timestamp>/
 | `raw-messages.jsonl` | Discord 回傳的完整訊息物件，供除錯或稽核使用。 |
 | `thread.md` | 方便人工閱讀的版本。`include_markdown` 為 `false` 時不會建立。 |
 | `metadata.json` | 討論串資訊、訊息數、時間範圍、警告與完成狀態。 |
+| `selected-messages.jsonl` | 選取範圍內的訊息，格式與 `messages.jsonl` 相同。 |
+| `selected-thread.md` | 選取範圍的人工閱讀版本。`include_markdown` 為 `false` 時不會建立。 |
+| `selection-metadata.json` | 範圍邊界、訊息數與時間範圍。 |
+
+三個選取檔案只有在指定訊息範圍時才會建立。
 
 若匯出失敗，`metadata.json` 會標示為 `incomplete`。舊的匯出檔不會自動刪除。
 
@@ -146,6 +176,7 @@ data/exports/<thread_id>/<UTC timestamp>/
 |---|---|
 | `CONFIGURATION_ERROR` | 確認 `.env` 存在、兩個變數都已設定，且 allowlist 只包含數字 ID。若只傳入 `thread_id`，allowlist 必須恰好只有一個 Guild。 |
 | `INVALID_URL` | 使用不含額外參數的完整討論串網址，且 `thread_url` 與 `thread_id` 只能擇一提供。 |
+| `INVALID_SELECTION` | 檢查訊息 ID 與先後順序。使用 `include_boundary_messages` 時，至少須提供一個邊界。 |
 | `AUTHENTICATION_FAILED` | 確認 Bot Token 是否有效。 |
 | `GUILD_NOT_ALLOWED` | 將 Guild ID 加入 `DISCORD_ALLOWED_GUILD_IDS`，然後重新啟動 Server。 |
 | `PERMISSION_DENIED` | 檢查 `View Channel`、`Read Message History`，以及 Bot 是否為私人討論串的成員。 |
