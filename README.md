@@ -6,6 +6,13 @@ A local stdio MCP server that exposes a single tool, `discord_export_thread`. It
 
 See [PROJECT_PLAN.md](./PROJECT_PLAN.md) for the complete design and scope.
 
+## Why use this?
+
+- Summarize long Discord discussions with your AI assistant.
+- Turn technical discussions into structured documentation.
+- Extract decisions and action items from Discord threads.
+- Archive conversations locally for future reference.
+
 ## Requirements
 
 - Node.js 20 or later.
